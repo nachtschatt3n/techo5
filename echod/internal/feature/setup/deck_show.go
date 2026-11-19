@@ -97,6 +97,7 @@ func deckSection(w http.ResponseWriter, token string) {
 		fmt.Fprint(w, `</p></form></details>`)
 	}
 	fmt.Fprintf(w, `<p class="note">%s</p>`, tr("web_deck_fields_help"))
+	fmt.Fprintf(w, `<p class="note">%s</p>`, tr("web_deck_screen_help"))
 	sectionClose(w)
 }
 
@@ -113,8 +114,11 @@ func deckNames(w http.ResponseWriter, id string, names []string) {
 func deckButtonRow(w http.ResponseWriter, i, cols int, b config.DeckButton, pcs []config.DeckComputer) {
 	target := b.Scene
 	list := "deck-scenes"
-	if b.Action == config.DeckOBSMute {
+	switch b.Action {
+	case config.DeckOBSMute:
 		target, list = b.Input, "deck-inputs"
+	case config.DeckScreenDashboard:
+		target = b.Path
 	}
 	n := strconv.Itoa(i)
 	fmt.Fprintf(w, `<div class="deckrow"><p class="note" style="margin:.6em 0 .2em"><strong>%s</strong></p>`, trf("web_deck_row_d_button_d", i/cols+1, i%cols+1))
@@ -127,12 +131,14 @@ func deckButtonRow(w http.ResponseWriter, i, cols int, b config.DeckButton, pcs 
 			fmt.Fprint(w, `<optgroup label="OBS">`)
 		case config.DeckPCKeys:
 			fmt.Fprintf(w, `</optgroup><optgroup label="%s">`, trAttr("web_deck_computer"))
+		case config.DeckScreenLibrary:
+			fmt.Fprintf(w, `</optgroup><optgroup label="%s">`, trAttr("web_deck_this_screen"))
 		}
 		fmt.Fprintf(w, `<option value="%s"%s>%s</option>`, a, selected(a == b.Action), html.EscapeString(deckActionLabel(a)))
 	}
 	fmt.Fprint(w, `</optgroup></select>`)
 	fmt.Fprintf(w, `<input name="target%s" value="%s" maxlength="200" placeholder="%s" aria-label="%s" list="%s" autocomplete="off">`,
-		n, html.EscapeString(target), trAttr("web_deck_scene_or_input"), trAttr("web_deck_scene_or_input"), list)
+		n, html.EscapeString(target), trAttr("web_deck_scene_input_or_path"), trAttr("web_deck_scene_input_or_path"), list)
 	fmt.Fprintf(w, `<input name="source%s" value="%s" maxlength="200" placeholder="%s" aria-label="%s" autocomplete="off">`,
 		n, html.EscapeString(b.Source), trAttr("web_deck_source_show_hide_only"), trAttr("web_deck_source"))
 	if len(pcs) > 0 || b.Computer != "" {
@@ -265,6 +271,8 @@ func saveDeckPage(r *http.Request) string {
 			b.Input = target
 		case config.DeckOBSScene, config.DeckOBSSource:
 			b.Scene = target
+		case config.DeckScreenDashboard:
+			b.Path = strings.Trim(target, "/")
 		}
 		if a == config.DeckOBSSource {
 			b.Source = strings.TrimSpace(r.PostFormValue("source" + n))
