@@ -1315,7 +1315,9 @@ var uiEnglish = map[string]string{
 	"web_page_done_reached":    "The trainer answered.",
 	"web_page_done_trusted":    "Trusted. Test it again.",
 	// Save is the name of the card's button.
-	"web_page_done_tested":        "The add-on says these settings work. They are not saved until Save is pressed.",
+	"web_page_done_tested": "The add-on says these settings work. They are not saved until Save is pressed.",
+	// A save that restarts the device's software so Home Assistant sees the entities it added or took away.
+	"web_page_done_reloading":     "Saved. The device's software restarts to show the change in Home Assistant, and is back in a minute or so.",
 	"web_page_renamed_restarting": "Renamed. The device is restarting and will be back in a minute or so. Home Assistant keeps it as the same device, under its old entity ids.",
 	// Group headings within a tab.
 	"web_page_group_music":           "Music",

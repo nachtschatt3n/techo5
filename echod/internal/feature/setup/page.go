@@ -261,7 +261,7 @@ func (f *Feature) save(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var problem string
+	var problem, done string
 	var renamed bool
 	switch what := r.PostFormValue("what"); what {
 	case "wifi":
@@ -333,7 +333,7 @@ func (f *Feature) save(w http.ResponseWriter, r *http.Request) {
 	case "music":
 		problem = saveMusic(r)
 	case "mealie":
-		problem = saveMealie(r)
+		problem, done = mealieCardSave(r)
 	case "streaming":
 		problem = saveStreaming(r)
 	case "bluetooth":
@@ -439,7 +439,10 @@ func (f *Feature) save(w http.ResponseWriter, r *http.Request) {
 	}
 
 	what := r.PostFormValue("what")
-	to := back(what, "saved", doneCode(what, r))
+	if done == "" {
+		done = doneCode(what, r)
+	}
+	to := back(what, "saved", done)
 	if renamed {
 		to = back(what, "renamed", "1")
 	}
@@ -475,6 +478,7 @@ var doneSaid = map[string]string{
 	"tested":     "web_page_done_tested",
 	"scheduled":  "web_storage_done_scheduled",
 	"restarting": "web_storage_done_restarting",
+	"reloading":  "web_page_done_reloading",
 }
 
 // doneWords is what the page says for a redirect's code; anything else is a save.
