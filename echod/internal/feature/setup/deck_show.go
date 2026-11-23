@@ -117,7 +117,7 @@ func deckButtonRow(w http.ResponseWriter, i, cols int, b config.DeckButton, pcs 
 	switch b.Action {
 	case config.DeckOBSMute:
 		target, list = b.Input, "deck-inputs"
-	case config.DeckScreenDashboard:
+	case config.DeckScreenDashboard, config.DeckScreenMeals:
 		target = b.Path
 	}
 	n := strconv.Itoa(i)
@@ -273,6 +273,8 @@ func saveDeckPage(r *http.Request) string {
 			b.Scene = target
 		case config.DeckScreenDashboard:
 			b.Path = strings.Trim(target, "/")
+		case config.DeckScreenMeals:
+			b.Path = strings.ToLower(strings.Trim(target, "/ "))
 		}
 		if a == config.DeckOBSSource {
 			b.Source = strings.TrimSpace(r.PostFormValue("source" + n))

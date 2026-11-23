@@ -2824,7 +2824,7 @@ var uiEnglish = map[string]string{
 	// A button's box for an OBS scene or input, or for a Dashboard button the dashboard's path.
 	"web_deck_scene_input_or_path": "Scene, input or dashboard path",
 	// What the This screen buttons need, and the built-in page of them. Tap on the clock and Deck are names of settings.
-	"web_deck_screen_help":   "<strong>This screen</strong>'s buttons open the screen's own pages (the music library, the dashboard, the calendar) and need neither OBS nor a computer. For a Dashboard button the box holds the dashboard to go to, like <code>dashboard-energy/today</code>; empty opens it as it was left. With no buttons, Tap on the clock set to Deck opens a page of this screen's own pages.",
+	"web_deck_screen_help":   "<strong>This screen</strong>'s buttons open the screen's own pages (the music library, the dashboard, the calendar) and need neither OBS nor a computer. For a Dashboard button the box holds the dashboard to go to, like <code>dashboard-energy/today</code>; empty opens it as it was left. For a Meals button the box holds the view to open: <code>shopping</code>, <code>plan</code> or <code>today</code> (the plan, which opens at today), and empty opens it as it was left. With no buttons, Tap on the clock set to Deck opens a page of this screen's own pages.",
 	"web_deck_source":        "Source",
 	"web_deck_computer_pick": "Computer…",
 	"web_deck_not_paired_s":  "%s (not paired)",
