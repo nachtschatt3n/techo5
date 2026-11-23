@@ -245,6 +245,7 @@ var partNames = map[string]string{
 	"deck":            "web_settingsfile_part_deck",
 	"doorbell":        "web_settingsfile_part_doorbell",
 	"home":            "web_settingsfile_part_home",
+	"mealie":          "web_settingsfile_part_mealie",
 	"media":           "web_settingsfile_part_media",
 	"microphone":      "web_settingsfile_part_microphone",
 	"music_assistant": "web_settingsfile_part_music_assistant",

@@ -2069,6 +2069,7 @@ var uiEnglish = map[string]string{
 	"web_settingsfile_part_deck":            "TECHO5 Deck",
 	"web_settingsfile_part_doorbell":        "The doorbell",
 	"web_settingsfile_part_home":            "Home screen, weather, radio and photos",
+	"web_settingsfile_part_mealie":          "Meals (Mealie)",
 	"web_settingsfile_part_media":           "Music and radio",
 	"web_settingsfile_part_microphone":      "The microphones",
 	"web_settingsfile_part_music_assistant": "Music Assistant",
