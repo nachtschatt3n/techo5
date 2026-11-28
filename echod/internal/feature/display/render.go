@@ -725,7 +725,9 @@ func (r *renderer) draw(s scene) {
 		r.shapes = alertOverlay{} // the alert shapes' picture is the page's size: kept only while the rain map is up
 	}
 	r.videoOver = image.Rectangle{}
-	r.setCaptionsAt(image.Rectangle{}) // until a frame draws them (render_cue.go)
+	// Until the frame draws them, and handed to the taps only once it is done, after the cue it defers.
+	r.beginCaptions()
+	defer r.publishCaptions()
 	// A video is over everything it is not covered by (video.go decides which), the night clock
 	// included, and has no header: the picture is the screen.
 	if s.showVideo {
