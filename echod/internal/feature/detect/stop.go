@@ -72,8 +72,14 @@ func stopNearMissFloor(slot int, cutoff float64, slack bool) float64 {
 // with, and the cutoff is deliberately unreachable: the engine applies the user's threshold itself, and
 // a detector that decided for itself would have to be rebuilt to change it, losing the streaming state
 // a model needs to score well.
-func stopModel() (wake.Model, error) {
-	path, err := assets.Stop(layout.StateDir)
+//
+// It is scored on the exact front end (wake.Model.Exact, exactFor), where the cutoff it was published
+// with was set.
+func stopModel() (wake.Model, error) { return stopModelAt(layout.StateDir) }
+
+// stopModelAt is stopModel with the model written under dir.
+func stopModelAt(dir string) (wake.Model, error) {
+	path, err := assets.Stop(dir)
 	if err != nil {
 		return wake.Model{}, err
 	}
@@ -83,6 +89,7 @@ func stopModel() (wake.Model, error) {
 		Phrase: assets.StopPhrase,
 		Kind:   wake.KindMicroWakeWord,
 		Path:   path,
+		Exact:  true,
 	}
 	m.Config.ModelPath = path
 	m.Config.SlidingWindowSize = assets.StopWindowSize
@@ -143,7 +150,8 @@ func (d *Detect) putStop(quiet bool) {
 		d.engine.Clear(StopSlot)
 		return
 	}
-	slog.Info("stop word listening", "id", m.ID, "phrase", m.Phrase, "threshold", config.Get().Wake.Stop.Threshold)
+	slog.Info("stop word listening", "id", m.ID, "phrase", m.Phrase, "threshold", config.Get().Wake.Stop.Threshold,
+		"front", d.engine.FrontOf(StopSlot))
 }
 
 // newStopEntity is the one control the stop word has. There is no switch beside it: the top of the range
