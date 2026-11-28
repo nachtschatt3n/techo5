@@ -2406,6 +2406,47 @@ screen somebody turned off stays off. Fails on a device that has no list chosen 
 action: esphome.kitchen_todo_show
 ```
 
+## Show the music library
+
+In YAML, refer to this action as `esphome.<node>_library_show`.
+
+Opens the music library on a Show, Skylight or Panel app, as the Now Playing page's Library button
+does, on the tab you name: the Queue button's queue, say, for "show me the queue". The tab is read
+afresh, as a tap on it reads it. With a drawn dashboard the library is over the dashboard; otherwise
+it is up on its own, as the Library button puts it. Fails on a device without a music library set up
+(its Music Assistant address and token, on the setup page), and for a tab name it does not know. It does not light a screen
+the night has put out.
+
+The action answers with the tab it put up, whether Music Assistant is playing on this device, and a
+note when it put up something other than what was asked:
+
+```json
+{"tab": "queue", "playing": true}
+```
+
+The queue is the queue of what Music Assistant plays here. With nothing of Music Assistant's playing
+on the device there is no queue to show, so asked for `queue` the action opens the library as the
+Library button does and says so:
+
+```json
+{"tab": "library", "playing": false, "note": "nothing is playing from Music Assistant here, so there is no queue: the library is up instead"}
+```
+
+### tab (Can be empty)
+
+*string*
+
+`library` (the default when empty), the library as it was last left; `queue`, what plays next;
+`search`, `favorites`, `recent`, `artists`, `albums`, `playlists`, `tracks`, `radio`, `podcasts` or
+`audiobooks`, the library's tabs.
+
+```yaml
+action: esphome.kitchen_library_show
+data:
+  tab: queue
+response_variable: shown
+```
+
 ## Show the Meals page
 
 In YAML, refer to this action as `esphome.<node>_meals_show`.

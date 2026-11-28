@@ -1439,6 +1439,21 @@ func nowPlayingLibraryWord() string {
 // of where it was left (the Queue button). With a drawn dashboard it is over the dashboard, put up for
 // it; otherwise it is up on its own, and Done goes back to Now Playing.
 func (d *Display) reopenLibrary(queue bool) {
+	tab := libLeft
+	if queue {
+		tab = libQueue
+	}
+	d.reopenLibraryOn(tab)
+}
+
+// libLeft is reopenLibraryOn's tab for the library as it was left, as the Library button opens it.
+const libLeft = -1
+
+// reopenLibraryOn is reopenLibrary on tab, read afresh as a tap on the tab would read it, in place of
+// where the library was left; libLeft is where it was left. The Queue button is libQueue, and the
+// library_show action any tab (library_actions.go).
+func (d *Display) reopenLibraryOn(tab int) {
+	queue := tab == libQueue
 	if libraryOverDashboard() {
 		if !d.openDashboard() {
 			return
@@ -1451,15 +1466,15 @@ func (d *Display) reopenLibrary(queue bool) {
 	}
 	last := libLast.Load()
 	if last == nil {
-		slog.Info("dashboard music library from now playing", "back", false, "queue", queue)
-		if queue {
-			d.openLibraryOn("", "", true, libQueue)
+		slog.Info("dashboard music library from now playing", "back", false, "queue", queue, "tab", tab)
+		if tab != libLeft {
+			d.openLibraryOn("", "", true, tab)
 		} else {
 			d.openLibrary("", "", true)
 		}
 		return
 	}
-	slog.Info("dashboard music library from now playing", "back", true, "queue", queue)
+	slog.Info("dashboard music library from now playing", "back", true, "queue", queue, "tab", tab)
 	l := *last
 	l.opening = libOpenings.Add(1)
 	l.menu, l.typing, l.drag, l.lit = libMenu{}, false, libDrag{}, -1
@@ -1477,14 +1492,14 @@ func (d *Display) reopenLibrary(queue bool) {
 	for i := range l.stack {
 		unstick(&l.stack[i])
 	}
-	if queue {
-		// The queue tab, read afresh, as a tap on the tab would.
-		l.tab, l.stack = libQueue, nil
-		l.roots[libQueue].loaded, l.roots[libQueue].sections, l.roots[libQueue].problem, l.roots[libQueue].scroll = false, nil, "", 0
+	if tab != libLeft {
+		// The tab asked for (the queue, for the Queue button), read afresh, as a tap on the tab would.
+		l.tab, l.stack = tab, nil
+		l.roots[tab].loaded, l.roots[tab].sections, l.roots[tab].problem, l.roots[tab].scroll = false, nil, "", 0
 	}
 	cur := l.current()
 	// How far a book or an episode was listened to has moved on too.
-	id, fresh := cur.id, !queue && len(l.stack) == 0 && (l.tab == libFavorites || l.tab == libRecent || l.tab == libQueue) || libListening(cur.what) && cur.loaded
+	id, fresh := cur.id, tab == libLeft && len(l.stack) == 0 && (l.tab == libFavorites || l.tab == libRecent || l.tab == libQueue) || libListening(cur.what) && cur.loaded
 	ask := !cur.loaded && (len(l.stack) > 0 || l.tab != libSearch) // a search not yet typed waits
 	libPics.setChanged(d.wake)
 	d.mu.Lock()
