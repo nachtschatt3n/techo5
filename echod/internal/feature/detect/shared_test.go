@@ -294,9 +294,40 @@ func TestAHomeAssistantModelRunsOnTheExactFrontEnd(t *testing.T) {
 		{wake.Model{ID: "image"}, true, true},
 		{wake.Model{ID: "own", Uploaded: true}, false, true},
 		{wake.Model{ID: "ha", FromHomeAssistant: true}, false, true},
+		{wake.Model{ID: "stop", Exact: true}, false, true},
 	} {
 		if got := exactFor(c.m, c.exact); got != c.want {
 			t.Errorf("exactFor(%s, %v) = %v, want %v", c.m.ID, c.exact, got, c.want)
 		}
+	}
+}
+
+// The built-in stop word is scored on the exact front end on the default backend, next to the image's
+// word on the approximate one, so its threshold means what the cutoff its model was published with
+// means. The image's word stays on the approximate front end.
+func TestTheBuiltInStopWordRunsOnTheExactFrontEnd(t *testing.T) {
+	stop, err := stopModelAt(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !stop.Exact || !exactFor(stop, false) {
+		t.Fatalf("the built-in stop word does not ask for the exact front end: %+v", stop)
+	}
+	image := wake.Model{ID: "image", Path: stop.Path, Config: stop.Config}
+	b := newMicroBackend(false)
+	for _, m := range []wake.Model{image, stop} {
+		if err := b.load(m); err != nil {
+			t.Fatal(err)
+		}
+	}
+	step := stop.Config.FeaturesStepMs
+	if k := b.step["stop"]; !k.exact {
+		t.Errorf("the stop word is on %+v, want the exact front end", k)
+	}
+	if _, ok := b.fronts[frontKey{step, true}].fe.(*mwwfront.Frontend); !ok {
+		t.Errorf("the stop word's front end is %T", b.fronts[frontKey{step, true}].fe)
+	}
+	if k := b.step["image"]; k.exact {
+		t.Errorf("the image's word moved to the exact front end: %+v", k)
 	}
 }

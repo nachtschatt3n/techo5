@@ -56,9 +56,14 @@ func newBackend(k wake.Kind) (backend, error) {
 // makes, and a model of one's own has no tuned sensitivity on the approximate one to keep. Some score
 // next to nothing on it while the exact one wakes them at full score (#352). One from Home Assistant's
 // custom_wake_words is nearly always somebody's own too, and the same file that woke a Dot uploaded
-// stayed silent from there. The image's words follow ExactFrontEnd, so their sensitivity settings
-// keep meaning what they did.
-func exactFor(m wake.Model, exact bool) bool { return exact || m.Uploaded || m.FromHomeAssistant }
+// stayed silent from there. So does a model that asks for it (wake.Model.Exact), which is the built-in
+// stop word: its threshold cannot go below the 0.50 its model was published with, and that cutoff was
+// set on the exact features, so on the approximation a "stop" that scores under it has no setting that
+// gets it heard. The image's words follow ExactFrontEnd, so their sensitivity settings keep meaning
+// what they did, and one of them chosen as the stop word stays where it is.
+func exactFor(m wake.Model, exact bool) bool {
+	return exact || m.Uploaded || m.FromHomeAssistant || m.Exact
+}
 
 // frontKey is one feature front end: its step in ms, and whether it is the exact one.
 type frontKey struct {

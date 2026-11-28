@@ -67,6 +67,11 @@ type Model struct {
 	// Retired is whether this file is an earlier image's word that is no longer offered for new choices
 	// (image.go): kept only while the device already has it chosen.
 	Retired bool
+
+	// Exact is whether it is scored on the exact feature front end whatever the daemon's switch says
+	// (feature/detect backends.go). Whoever builds the model sets it, as the built-in stop word does;
+	// it is never read from a manifest.
+	Exact bool
 }
 
 // manifest is the JSON that ships beside a model, as Home Assistant serves it from
