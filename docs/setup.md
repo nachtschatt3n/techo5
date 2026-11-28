@@ -1708,7 +1708,12 @@ before it. After an alarm it also lets go of a wake light held on. While the dev
 it calls the request off, so the answer isn't spoken. Otherwise, with nothing playing, it does
 nothing, so "stop the timer" said to Home Assistant
 isn't cut off. **Stop word threshold** (on the device's microphone in Home Assistant, 0.70 to start
-with) sets how sure it has to be. At the top of its range, the stop word is off. A "stop" that came
+with) sets how sure it has to be. At the top of its range, the stop word is off. The built-in **Stop**
+is scored on the exact wake word features, the ones its model was trained and published on, so its
+threshold means more than the image's wake words' sensitivity does: words that sound like "stop" are
+taken for it more readily, and 0.80 is a better start on a Show. The device's log says which features
+it is on, `front=tflm` (exact) or `front=zserge` (the approximation), in its `stop word listening`
+line. A "stop" that came
 close and wasn't heard leaves a `wake near miss` line with `slot=101` in the device's log, and shows in
 the setup page's [scores](#watching-the-wake-word-scores). Said over an answer or music with echo
 cancellation active, it counts as close from further under the threshold than other words do: how
