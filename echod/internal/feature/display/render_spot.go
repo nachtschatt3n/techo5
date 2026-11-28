@@ -381,7 +381,9 @@ func (r *roundRenderer) draw(s roundScene) {
 		r.shapes = alertOverlay{} // kept only while the rain map is up
 	}
 	r.videoOver = image.Rectangle{}
-	r.setCaptionsAt(image.Rectangle{}) // until a frame draws them (render_cue_spot.go)
+	// Until the frame draws them, and handed to the taps only once it is done, after the cue it defers.
+	r.beginCaptions()
+	defer r.publishCaptions()
 	// Where an add-on's page or card was is nothing to tap once something else is drawn there.
 	r.addonForget(&r.addon, s.addonPage == nil, s.addonCard == nil)
 	// A video is over everything it is not covered by (video_spot.go decides which): the picture is
