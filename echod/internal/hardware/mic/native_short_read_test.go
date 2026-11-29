@@ -178,7 +178,7 @@ func TestNativeShortReadErrorsDoNotVisitOrSampleCut(t *testing.T) {
 	}
 }
 
-func TestNativeShortReadBuiltInSingleRead(t *testing.T) {
+func TestStockShortReadAssemblesFullBlock(t *testing.T) {
 	cfg, want, steps := nativeShortReadFixture()
 	c := &scriptedNativeCapture{cfg: cfg, steps: steps}
 	dst := make([]byte, len(want))
@@ -187,16 +187,9 @@ func TestNativeShortReadBuiltInSingleRead(t *testing.T) {
 		policies++
 		return false
 	}, nil)
-	if err != nil || cut || n != 173*Channels*3 || c.reads != 1 || policies != 1 ||
-		!bytes.Equal(dst[:n], want[:n]) {
-		t.Fatalf("stock Read changed: n=%d cut=%v reads=%d policies=%d err=%v", n, cut, c.reads, policies, err)
-	}
-	// The second partial input remains available for the next stock Read,
-	// rather than being silently consumed while no native callback exists.
-	n, _, err = readCaptured(c, dst, fixedCut(false), nil)
-	if err != nil || n != 147*Channels*3 || c.reads != 2 ||
-		!bytes.Equal(dst[:n], want[173*Channels*3:]) {
-		t.Fatal("stock capture consumed an extra read or changed PCM")
+	if err != nil || cut || n != len(want) || c.reads != 2 || policies != 1 ||
+		!bytes.Equal(dst, want) {
+		t.Fatalf("incomplete stock block: n=%d cut=%v reads=%d policies=%d err=%v", n, cut, c.reads, policies, err)
 	}
 	// A backend without ALSA Config never retries even if a native callback
 	// is requested; it reports unsupported native geometry instead.
@@ -248,5 +241,21 @@ func TestNativeShortReadXRUNAndRestartKeepResidentASP(t *testing.T) {
 	}
 	if s.SelectedASP() != config.ASPExternal || !aspTestReady(s) {
 		t.Fatal("XRUN changed resident ASP state")
+	}
+}
+
+func TestStockShortReadFailureDiscardsPartialBlock(t *testing.T) {
+	cfg, want, steps := nativeShortReadFixture()
+	for _, cause := range []error{alsa.ErrOverrun, errors.New("capture stopped"), nil} {
+		c := &scriptedNativeCapture{cfg: cfg, steps: []scriptedNativeRead{steps[0], {err: cause}, {data: want}}}
+		dst := make([]byte, len(want))
+		_, _, err := readCaptured(c, dst, func() bool { t.Fatal("partial block reached privacy policy"); return false }, nil)
+		if err == nil || (cause != nil && !errors.Is(err, cause)) {
+			t.Fatalf("lost short-read failure: %v", err)
+		}
+		n, _, err := readCaptured(c, dst, fixedCut(false), nil)
+		if err != nil || n != len(want) || !bytes.Equal(dst, want) {
+			t.Fatal("partial pre-error audio leaked into next block")
+		}
 	}
 }

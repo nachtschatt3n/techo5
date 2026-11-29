@@ -21,14 +21,15 @@ import (
 const WebRTCHelper = "techo5-aec"
 
 // helperStall is how long a block may take before the helper is taken for hung. A block is 20 ms of
-// audio and normally comes back in a few; a second is far past anything a busy CPU explains.
+// audio and normally comes back in a few. This bounds a failed exchange; a timeout
+// alone cannot distinguish a blocked helper from severe scheduling delays.
 const helperStall = time.Second
 
 // external is WebRTC's canceller in a helper process. One block of microphone and one of loopback
 // go in; one block comes out, in order, so Process blocks for as long as the helper takes.
 //
 // A helper that dies or misbehaves marks itself broken and the canceller falls back to the
-// built-in filter; the next SetEngine starts it again.
+// built-in filter while recovery starts and probes a replacement in the background.
 type external struct {
 	mu     sync.Mutex
 	cmd    *exec.Cmd
@@ -36,6 +37,7 @@ type external struct {
 	out    *bufio.Reader
 	buf    []byte
 	broken atomic.Bool
+	blocks uint64 // successful exchanges, protected by mu
 
 	// erle is estimated here from what went in and what came out, averaged over about half a second.
 	erle atomic.Int64 // thousandths of a dB
@@ -89,13 +91,13 @@ func startExternal(args ...string) (*external, error) {
 	return e, nil
 }
 
-// Process runs one block through the helper. len(mic) must equal len(ref).
+// Process runs exactly one 320-sample block through the fixed-frame helper.
 func (e *external) Process(mic, ref []int16) ([]int16, error) {
 	if e.broken.Load() {
 		return nil, errors.New("helper is gone")
 	}
-	if len(mic) != len(ref) {
-		return nil, fmt.Errorf("mic %d and reference %d differ", len(mic), len(ref))
+	if len(mic) != FrameSamples || len(ref) != FrameSamples {
+		return nil, fmt.Errorf("helper requires %d samples: mic=%d reference=%d", FrameSamples, len(mic), len(ref))
 	}
 	e.mu.Lock()
 	defer e.mu.Unlock()
@@ -106,12 +108,27 @@ func (e *external) Process(mic, ref []int16) ([]int16, error) {
 	b := e.buf[:4*n]
 	// A helper that is alive but no longer answering would hold this goroutine, and capture with it,
 	// in the Write or the Read below for good. Killing it closes its pipes, which ends either one.
+	var reading atomic.Bool
+	completed := e.blocks
+	stalled := make(chan struct{})
 	stall := time.AfterFunc(helperStall, func() {
+		defer close(stalled)
 		e.broken.Store(true)
-		slog.Warn("echo cancellation helper stopped answering; killing it", "after", helperStall)
+		phase := "write"
+		if reading.Load() {
+			phase = "read"
+		}
+		slog.Warn("echo cancellation helper stopped answering; killing it", "after", helperStall,
+			"phase", phase, "samples", n, "completed_blocks", completed)
 		_ = e.cmd.Process.Kill()
 	})
-	defer stall.Stop()
+	defer func() {
+		// AfterFunc's Stop does not wait for a callback already running. Do
+		// not let that callback kill a helper during the next exchange.
+		if !stall.Stop() {
+			<-stalled
+		}
+	}()
 	for i, v := range mic {
 		binary.LittleEndian.PutUint16(b[2*i:], uint16(v))
 	}
@@ -122,10 +139,12 @@ func (e *external) Process(mic, ref []int16) ([]int16, error) {
 		e.broken.Store(true)
 		return nil, err
 	}
+	reading.Store(true)
 	if _, err := io.ReadFull(e.out, b[:2*n]); err != nil {
 		e.broken.Store(true)
 		return nil, err
 	}
+	e.blocks++
 	out := make([]int16, n)
 	var inE, outE float64
 	for i := range out {
@@ -151,6 +170,7 @@ func (e *external) Healthy() bool { return !e.broken.Load() }
 
 // Close ends the helper.
 func (e *external) Close() {
+	e.broken.Store(true)
 	// Kill first: a Process stuck on the helper holds the lock, and this is what lets it go.
 	if e.cmd.Process != nil {
 		_ = e.cmd.Process.Kill()

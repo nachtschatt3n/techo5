@@ -1,9 +1,11 @@
 package mic
 
 import (
+	"errors"
 	"log/slog"
 	"math"
 	"sync/atomic"
+	"time"
 
 	"github.com/HuskerMinion/techo5/echod/internal/lib/aec"
 	"github.com/HuskerMinion/techo5/echod/internal/lib/audio"
@@ -82,9 +84,11 @@ type canceller struct {
 	adapting atomic.Bool
 
 	// ext is WebRTC's canceller in a helper process (webrtc.go), used instead of filter while it is
-	// set and healthy. engine names which one the user asked for.
-	ext    *external
-	engine string
+	// set and healthy. engine names the running filter; recovery retains a WebRTC
+	// selection while a failed helper is replaced.
+	ext      *external
+	engine   string
+	recovery *helperRecovery
 
 	// ref and mono are reused every frame; decoding into them keeps the audio path free of allocation.
 	ref  []int16
@@ -231,6 +235,10 @@ func (c *canceller) fitTaps(taps int) {
 // setEngine picks the canceller: "builtin" is the LMS filter above, "webrtc" the helper process.
 // It reports what it settled on: webrtc falls back to builtin when the helper cannot start.
 func (c *canceller) setEngine(name string) string {
+	if c.recovery != nil {
+		c.recovery.close()
+		c.recovery = nil
+	}
 	if c.ext != nil {
 		c.ext.Close()
 		c.ext = nil
@@ -239,29 +247,39 @@ func (c *canceller) setEngine(name string) string {
 	if name != "webrtc" {
 		return c.engine
 	}
+	c.recovery = newHelperRecovery()
 	e, err := startExternal("--ns", "low")
 	if err != nil {
 		slog.Warn("webrtc echo cancellation unavailable, using the built-in filter", "err", err)
+		c.recovery.failed(time.Now())
 		return c.engine
 	}
 	c.ext, c.engine = e, "webrtc"
 	return c.engine
 }
 
-// process runs one block through whichever engine is on. A helper that has died is dropped for
-// the built-in filter, once, with a log line.
+// helperFailed drops the child without waiting on process cleanup in capture.
+func (c *canceller) helperFailed(err error) {
+	slog.Warn("webrtc echo cancellation failed, using the built-in filter", "err", err)
+	if c.ext != nil {
+		go c.ext.Close()
+		c.ext = nil
+	}
+	c.engine = "builtin"
+	if c.recovery != nil {
+		c.recovery.failed(time.Now())
+	}
+}
+
+// process runs one block through whichever engine is on. Failure falls back on
+// the same block; recovery is prepared in the background and adopted while idle.
 func (c *canceller) process(mic, ref []int16) ([]int16, float64, error) {
 	if c.ext != nil {
-		if c.ext.Healthy() {
-			out, err := c.ext.Process(mic, ref)
-			if err == nil {
-				return out, c.ext.ERLE(), nil
-			}
-			slog.Warn("webrtc echo cancellation failed, using the built-in filter", "err", err)
+		out, err := c.ext.Process(mic, ref)
+		if err == nil {
+			return out, c.ext.ERLE(), nil
 		}
-		c.ext.Close()
-		c.ext = nil
-		c.engine = "builtin"
+		c.helperFailed(err)
 	}
 	f := c.filter.Load()
 	out, err := f.Process(mic, ref)
@@ -280,6 +298,16 @@ func (c *canceller) apply(raw []byte, mic []int16) []int16 {
 	}
 	c.ref = c.ref[:n]
 	referenceInto(raw, c.ref)
+
+	idle := !playing(c.ref) && c.hold <= 0
+	if c.ext != nil && !c.ext.Healthy() {
+		c.helperFailed(errors.New("helper exited"))
+	}
+	if c.recovery != nil && c.ext == nil {
+		if e := c.recovery.poll(time.Now(), idle); e != nil {
+			c.ext, c.engine = e, "webrtc"
+		}
+	}
 
 	switch {
 	case playing(c.ref):
