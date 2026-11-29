@@ -1321,6 +1321,13 @@ a restart, are in a settings file, and are not shared between devices, since how
 depends on the room. Music stays on the volume itself. Alarms and
 timers keep their own **Ring volume**.
 
+### Echo canceller recovery
+
+If the **WebRTC** echo canceller helper fails, TECHO5 uses the built-in filter and retries in the
+background after 10 seconds, doubling the delay up to 10 minutes. It switches back only after the
+helper passes a silent test block and playback and its echo tail are quiet. Five failures within an
+hour stop retries, with a log message; select WebRTC again or restart the daemon to try again.
+
 ### External microphone processing
 
 Home Assistant has two entities under the device's microphone settings:
