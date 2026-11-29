@@ -141,6 +141,7 @@ func readCaptured(pcm capture, raw []byte, policy func() bool, visit func(Native
 		if n < 0 || n > len(raw) {
 			return n, false, fmt.Errorf("mic: invalid capture read length %d", n)
 		}
+		first, reads := n, 1
 		for n < len(raw) {
 			if n <= 0 {
 				return n, false, errors.New("mic: capture returned no frames")
@@ -153,6 +154,10 @@ func readCaptured(pcm capture, raw []byte, policy func() bool, visit func(Native
 				return n, false, fmt.Errorf("mic: invalid capture read length %d", more)
 			}
 			n += more
+			reads++
+		}
+		if reads > 1 {
+			noteShortRead(first, len(raw), reads)
 		}
 	}
 	cut := policy()
