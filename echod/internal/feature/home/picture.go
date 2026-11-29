@@ -83,7 +83,8 @@ func CheckPicture(src string) error {
 }
 
 // ShowPicture puts a notification's picture up for d, with its words. sound is a camera's audio as
-// home_show_camera_sound takes it: "on" or "off" for this view, anything else for the device's own
+// home_show_camera_sound takes it: "on" or "off" for this view, "muted" for it asked for but silenced until a
+// tap on Unmute, anything else for the device's own
 // Camera sound setting. A still has no audio, so it ignores sound.
 func (f *Feature) ShowPicture(src string, c Caption, d time.Duration, sound string) error {
 	live, path, err := pictureSource(src)
@@ -91,7 +92,8 @@ func (f *Feature) ShowPicture(src string, c Caption, d time.Duration, sound stri
 		return err
 	}
 	if live {
-		f.showCameraCaptioned(src, d, ParseOnOff(sound, CameraSound()), &c)
+		on, muted := ParseCameraSound(sound, CameraSound())
+		f.showCameraSounded(src, d, on, muted, &c)
 		return nil
 	}
 	f.mu.Lock()

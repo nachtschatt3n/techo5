@@ -516,3 +516,63 @@ func TestTheCallComingBackSettlesTheRequest(t *testing.T) {
 		t.Error("the call coming back did not settle the request it had made")
 	}
 }
+
+func TestParseCameraSound(t *testing.T) {
+	for _, c := range []struct {
+		arg          string
+		def          bool
+		sound, muted bool
+	}{
+		{"muted", false, true, true},
+		{" Muted ", false, true, true},
+		{"on", false, true, false},
+		{"off", true, false, false},
+		{"", true, true, false},
+		{"", false, false, false},
+	} {
+		if s, m := ParseCameraSound(c.arg, c.def); s != c.sound || m != c.muted {
+			t.Errorf("ParseCameraSound(%q, %v) = %v, %v; want %v, %v", c.arg, c.def, s, m, c.sound, c.muted)
+		}
+	}
+}
+
+// A view asked for with its sound muted (a doorbell on every screen) asks for the stream and keeps it
+// coming, silenced: the control reads Unmute from the start, and one tap brings the sound in on the same
+// request rather than a new one.
+func TestASoundAskedForMutedStartsSilencedAndOneTapBringsItIn(t *testing.T) {
+	fake := fakeOverFor(t)
+	f := newFeature(t)
+	cameraUp(t, f, "camera.door", "", 0)
+
+	f.startCameraSound("camera.door", fake.env(), true)
+	token := f.camOver
+	if asked, _, _ := fake.counts(); asked != 1 {
+		t.Fatalf("%d requests for a sound asked for muted, want 1", asked)
+	}
+	if !f.CameraSoundOn() {
+		t.Fatal("a view whose sound was asked for muted draws no control to unmute it")
+	}
+	if !fake.mutedNow(token) || f.CameraSoundLive() {
+		t.Fatal("a sound asked for muted is heard, or its control offers to silence it")
+	}
+
+	f.ToggleCameraSound()
+	if asked, _, _ := fake.counts(); asked != 1 {
+		t.Fatalf("unmuting made %d requests, want the one already there", asked)
+	}
+	if fake.mutedNow(token) || !f.CameraSoundLive() {
+		t.Fatal("a tap on Unmute did not bring the sound in")
+	}
+}
+
+// Asked for without muted, a sound starts audible, as before.
+func TestASoundAskedForNotMutedStartsHeard(t *testing.T) {
+	fake := fakeOverFor(t)
+	f := newFeature(t)
+	cameraUp(t, f, "camera.door", "", 0)
+
+	f.startCameraSound("camera.door", fake.env(), false)
+	if fake.mutedNow(f.camOver) {
+		t.Fatal("a sound asked for without muted started silenced")
+	}
+}

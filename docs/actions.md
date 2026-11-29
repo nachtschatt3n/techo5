@@ -1443,8 +1443,11 @@ How long to show it for. `0` means the default, 30 seconds.
 
 *string*
 
-Whether to play the camera's audio with the view: `on` or `off`. Anything else — an empty string
-included — leaves it to the device's own **Camera sound** setting, off on a new device.
+Whether to play the camera's audio with the view: `on` or `off`, or `muted` to ask for it but start
+it silenced: the view's control reads **Unmute** from the start and one tap brings the sound in, on that
+device alone. That is the one for a doorbell that puts the front door up on every screen: nobody hears
+the street in every room, and whoever walks up to a screen can listen at it. Anything else — an empty
+string included — leaves it to the device's own **Camera sound** setting, off on a new device.
 
 The sound is heard over whatever the device is playing, which carries on underneath and comes back
 up when the view ends — further down than it goes for an answer, since a camera's own audio is what
@@ -1808,7 +1811,7 @@ its time runs out. It chimes, speaks, replaces and reports exactly as `notify` d
 | `picture` | string | One of the four kinds below. Anything else fails the call with *not a camera, an image entity, a path on Home Assistant or an http(s) address*, and nothing is shown. | Not allowed. |
 | `chime` | string | `"on"`, `true`, `yes` or `1` to chime; `"off"`, `false`, `no` or `0` to come up without one. Any letter case; any other text chimes. | The usual chime. |
 | `speak` | string | `"on"`, `true`, `yes` or `1` to have the title and message said aloud after the chime; `"off"`, `false`, `no` or `0` to keep them to the screen. Any letter case; any other text leaves them unsaid. | Not said. A picture with no words never says anything. |
-| `sound` | string | A camera's own audio, as `home_show_camera_sound` takes it: `"on"` (or `true`, `yes`, `1`) to play it, `"off"` (or `false`, `no`, `0`) to keep it silent. Any other text uses the device's setting. Only a camera Home Assistant can stream has any; a still and a Reolink camera ignore it. Never at night or in quiet hours. | The device's own **Camera sound** setting, off on a new device. |
+| `sound` | string | A camera's own audio, as `home_show_camera_sound` takes it: `"on"` (or `true`, `yes`, `1`) to play it, `"off"` (or `false`, `no`, `0`) to keep it silent, `"muted"` to start it silenced with Unmute on the view. Any other text uses the device's setting. Only a camera Home Assistant can stream has any; a still and a Reolink camera ignore it. Never at night or in quiet hours. | The device's own **Camera sound** setting, off on a new device. |
 | `tag` | string | Any text you choose, carried back as `tag` on this notification's events. | No tag (`""` in the events). |
 | `seconds` | integer | How long it stays up, in seconds, counted from when the picture arrives (a camera that is slow to start loses none of it). At most a day. | With `0` or a negative number: a live camera stays 30 seconds, as `home_show_camera` treats `0`; a still stays until somebody taps it, with "tap to close" and no countdown, but no longer than 12 hours, then `expired`; on a Dot, until its chime and words are done. |
 

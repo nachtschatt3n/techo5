@@ -104,6 +104,15 @@ func ParseOnOff(arg string, def bool) bool {
 	return def
 }
 
+// ParseCameraSound reads a camera view's sound argument: what ParseOnOff reads, plus "muted" (any case,
+// spaces around), which asks for the sound but starts it silenced, for one tap on Unmute to bring in.
+func ParseCameraSound(arg string, def bool) (sound, muted bool) {
+	if strings.EqualFold(strings.TrimSpace(arg), "muted") {
+		return true, true
+	}
+	return ParseOnOff(arg, def), false
+}
+
 // overPlayer is the media player's side of a sound played over the music. It is a field of functions so
 // that what this feature decides about a view's sound can be tested without a speaker: which request
 // belongs to which view, what a tap does to it, and when one is asked for again, are all decisions about
@@ -155,7 +164,12 @@ func thisDevice() soundEnv {
 // The ask is made before the call, because the url the call produces can arrive before the call returns
 // — the service is answered only once the stream has been set up and sent — and a url that arrives with
 // no ask of its own would be played as a track, over the music it was meant to be heard over.
-func (f *Feature) startCameraSound(entity string, env soundEnv) {
+//
+// muted starts it silenced, as a tap on Mute would leave it: the stream is asked for and kept coming, the
+// control on the view reads Unmute, and one tap there makes it heard at once. A doorbell automation that
+// puts the front door up on every screen asks for this, so that nobody hears the street from every room
+// and whoever walks up to one screen can listen at it alone.
+func (f *Feature) startCameraSound(entity string, env soundEnv, muted bool) {
 	if entity == LocalCamera {
 		// The device's own camera has no audio to play, and it is not a Home Assistant camera to ask
 		// about.
@@ -164,7 +178,14 @@ func (f *Feature) startCameraSound(entity string, env soundEnv) {
 	token := env.player.Ask()
 	f.mu.Lock()
 	f.camSound, f.camOver = entity, token
+	if muted {
+		f.camMuted = true
+	}
 	f.mu.Unlock()
+	if muted {
+		env.player.Mute(token, true)
+		slog.Info("camera sound asked for silenced", "entity", entity)
+	}
 
 	f.spawn(func() { f.watchCameraSound(entity, token, env) })
 	f.spawn(func() { f.askCameraSound(entity, token, env) })

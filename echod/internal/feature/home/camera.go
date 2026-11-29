@@ -259,9 +259,20 @@ func (f *Feature) showCamera(entity string, d time.Duration, sound bool) {
 	f.showCameraCaptioned(entity, d, sound, nil)
 }
 
+// showCameraMuted is showCamera with its sound asked for but started silenced (ParseCameraSound's
+// "muted"): the view's control reads Unmute from the start.
+func (f *Feature) showCameraMuted(entity string, d time.Duration) {
+	f.showCameraSounded(entity, d, true, true, nil)
+}
+
 // showCameraCaptioned puts a camera up with a notification's words over it, or none (nil): a camera
 // asked for any other way is a plain camera, so a caption never outlasts its notification.
 func (f *Feature) showCameraCaptioned(entity string, d time.Duration, sound bool, c *Caption) {
+	f.showCameraSounded(entity, d, sound, false, c)
+}
+
+// showCameraSounded is showCameraCaptioned with the sound's starting state: muted asks for it silenced.
+func (f *Feature) showCameraSounded(entity string, d time.Duration, sound, muted bool, c *Caption) {
 	if entity == GridEntity {
 		return // the grid's name, not a camera's: the grid goes up with ShowGrid
 	}
@@ -305,7 +316,7 @@ func (f *Feature) showCameraCaptioned(entity string, d time.Duration, sound bool
 	var ctx context.Context
 	if fresh {
 		f.cam.Frame = nil
-		f.camMuted = false // a fresh view starts audible if its sound was asked for
+		f.camMuted = false // a fresh view starts audible if its sound was asked for, unless asked for muted
 		// A view of its own, ending what fetched for the one before: a camera closed while its stream
 		// was starting and opened again must not end up with two decoders.
 		ctx = f.newCameraFetch()
@@ -313,7 +324,7 @@ func (f *Feature) showCameraCaptioned(entity string, d time.Duration, sound bool
 	gen := f.cam.gen
 	f.mu.Unlock()
 	live := CameraLive() // read here, not by the fetch: a test swaps the config once this returns
-	slog.Info("camera up", "entity", entity, "for", d, "sound", fresh && sound)
+	slog.Info("camera up", "entity", entity, "for", d, "sound", fresh && sound, "muted", fresh && sound && muted)
 	if fresh {
 		if entity == LocalCamera {
 			f.spawn(func() { f.localFrames() })
@@ -323,7 +334,7 @@ func (f *Feature) showCameraCaptioned(entity string, d time.Duration, sound bool
 		if sound && !isReolink(entity) && !isGo2RTC(entity) {
 			// The sound is asked of Home Assistant and taken off the speaker when this view ends; a
 			// view already up keeps the sound it was started with (camera_sound.go).
-			f.spawn(func() { f.startCameraSound(entity, thisDevice()) })
+			f.spawn(func() { f.startCameraSound(entity, thisDevice(), muted) })
 		}
 	}
 	if !listed && name == entity && entity != LocalCamera && !isReolink(entity) && !isGo2RTC(entity) {
@@ -764,7 +775,12 @@ func (f *Feature) cameraActions() []*esphome.Action {
 			Name: "home_show_camera_sound",
 			Args: []esphome.Arg{{Name: "entity", Type: esphome.ArgString}, {Name: "seconds", Type: esphome.ArgInt}, {Name: "sound", Type: esphome.ArgString}},
 			Run: func(c esphome.Call) (any, error) {
-				f.showCamera(strings.TrimSpace(c.String("entity")), cameraSeconds(c), ParseOnOff(c.String("sound"), CameraSound()))
+				entity, d := strings.TrimSpace(c.String("entity")), cameraSeconds(c)
+				if sound, muted := ParseCameraSound(c.String("sound"), CameraSound()); muted {
+					f.showCameraMuted(entity, d)
+				} else {
+					f.showCamera(entity, d, sound)
+				}
 				return nil, nil
 			},
 		},
