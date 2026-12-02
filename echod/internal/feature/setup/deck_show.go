@@ -138,7 +138,7 @@ func deckButtonRow(w http.ResponseWriter, i, cols int, b config.DeckButton, pcs 
 	}
 	fmt.Fprint(w, `</optgroup></select>`)
 	fmt.Fprintf(w, `<input name="target%s" value="%s" maxlength="200" placeholder="%s" aria-label="%s" list="%s" autocomplete="off">`,
-		n, html.EscapeString(target), trAttr("web_deck_scene_input_or_path"), trAttr("web_deck_scene_input_or_path"), list)
+		n, html.EscapeString(target), trAttr("web_deck_scene_or_input"), trAttr("web_deck_scene_or_input"), list)
 	fmt.Fprintf(w, `<input name="source%s" value="%s" maxlength="200" placeholder="%s" aria-label="%s" autocomplete="off">`,
 		n, html.EscapeString(b.Source), trAttr("web_deck_source_show_hide_only"), trAttr("web_deck_source"))
 	if len(pcs) > 0 || b.Computer != "" {
