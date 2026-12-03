@@ -50,7 +50,7 @@ type sceneMetrics struct {
 	icon   int    // an icon on a button or a chip
 	bar    int    // a progress bar's thickness
 	stripe int    // a card's accent stripe
-	dot    int    // a page dot's room, wide and tall: a place to tap, so never under minTap
+	dot    int    // a page dot's room across: a place to tap, so never under minTap
 	dotR   [2]int // a page dot's radius, and the lit one's
 }
 
@@ -66,8 +66,8 @@ func (p *paint) sceneMetrics() sceneMetrics {
 			button: 50, chip: 40, padX: 16, icon: 24, bar: 8, stripe: 5, dot: minTap, dotR: [2]int{4, 7}}
 	}
 	s := p.s
-	// A page dot's room and its sizes are the device's own page dots' (the deck's, the media sheet's): a
-	// small dot, the lit one larger, each in a place as wide as a finger.
+	// A page dot's room across and its sizes are the device's own page dots' (the deck's): a small dot,
+	// the lit one larger, each in a place wider than a finger.
 	return sceneMetrics{text: [4]int{s(22), s(28), s(38), s(72)}, gap: [4]int{0, s(8), s(16), s(28)}, label: s(25),
 		pad: s(18), button: s(60), chip: s(46), padX: s(22), icon: s(28), bar: s(10), stripe: s(6),
 		dot: max(s(56), minTap), dotR: [2]int{s(5), s(8)}}
@@ -361,7 +361,7 @@ func (l *sceneLayouter) size(b *addonapi.Block, w int) image.Point {
 		}
 		return image.Pt(min(w, lw+l.stepperControls(b)), m.button)
 	case addonapi.BlockDots:
-		return image.Pt(min(w, b.Count*m.dot), max(m.chip, m.dot))
+		return image.Pt(min(w, b.Count*m.dot), l.dotsH())
 	case addonapi.BlockProgress:
 		h := m.bar
 		if b.Timer != "" {
@@ -714,8 +714,12 @@ func (l *sceneLayouter) place(b *addonapi.Block, r image.Rectangle) {
 	}
 }
 
-// placeDots lays page dots out in the middle of r, each in a place a finger finds (sceneMetrics.dot) and
-// as tall as r, up to the dot's own room: a tap on one lights it. With more dots than r has room for, it
+// dotsH is how tall page dots are: a chip's height, so they sit in a row of chips without making it
+// taller, and never under minTap.
+func (l *sceneLayouter) dotsH() int { return max(l.m.chip, minTap) }
+
+// placeDots lays page dots out in the middle of r, each in a place a finger finds (sceneMetrics.dot wide,
+// dotsH tall): a tap on one lights it. With more dots than r has room for, it
 // shows as many as fit, around the one lit, as the device's own page dots do; with room for fewer than
 // two, none, as one dot says nothing.
 func (l *sceneLayouter) placeDots(b *addonapi.Block, r image.Rectangle) {
@@ -726,7 +730,7 @@ func (l *sceneLayouter) placeDots(b *addonapi.Block, r image.Rectangle) {
 	}
 	lit, _ := b.Dot(*b.Value)
 	from := min(max(lit-n/2, 0), b.Count-n)
-	h := min(r.Dy(), max(l.m.chip, each))
+	h := min(r.Dy(), l.dotsH())
 	top := r.Min.Y + (r.Dy()-h)/2
 	x := r.Min.X + (r.Dx()-n*each)/2
 	for i := from; i < from+n; i++ {
