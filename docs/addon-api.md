@@ -514,7 +514,7 @@ sit in the middle of the room the block has (give it a `weight` in a row to cent
 buttons); with more dots than that room holds, it shows as many as fit, around the lit one, and with
 room for fewer than two, none. A tap on another dot lights it at once on the screen and sends `change`
 with its number, as a stepper's − and + do; a tap on the dot lit already sends nothing. The add-on may
-patch the block to light another (to refuse a page, say), and what it patches is what shows. Page dots
+patch the block to light another, and what it patches is what shows. Page dots
 are pressable, so they need an `id`; they turn a page, so a card, which has none, cannot hold them. A
 device from before page dots refuses a scene that has them (`bad_request`, "there is no block"), as it
 would any block it does not know: an add-on that wants to run on one too can check the device's
