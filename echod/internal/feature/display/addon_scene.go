@@ -222,6 +222,12 @@ func (p *paint) layoutSceneAs(root *addonapi.Block, room image.Rectangle, card, 
 		h = min(l.size(root, room.Dx()).Y, room.Dy())
 	}
 	r := image.Rect(room.Min.X, room.Min.Y, room.Max.X, room.Min.Y+h)
+	if line {
+		// A line is as wide as what it holds, and what it holds is laid out in that, not in all the room:
+		// a picture or centered words on their own would otherwise stand off past the line's end.
+		l.out.width = min(l.size(root, room.Dx()).X, room.Dx())
+		r.Max.X = r.Min.X + l.out.width
+	}
 	l.clip = r
 	l.place(root, r)
 	if card {
@@ -233,9 +239,6 @@ func (p *paint) layoutSceneAs(root *addonapi.Block, room image.Rectangle, card, 
 		h = min(h, room.Dy())
 	}
 	l.out.height, l.out.room = h, room
-	if line {
-		l.out.width = min(l.size(root, room.Dx()).X, room.Dx())
-	}
 	return l.out
 }
 

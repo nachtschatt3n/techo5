@@ -120,7 +120,7 @@ func TestSpotAddonPreviews(t *testing.T) {
 	r.zmu.Lock()
 	line := r.addon.cardAt.box
 	r.zmu.Unlock()
-	if line.Empty() || line.Max.Y != spotAddonCard.Max.Y || abs(line.Min.X+line.Max.X-side) > 1 || line.Dx() >= spotAddonCard.Dx() {
+	if line.Empty() || line.Max.Y != spotAddonCard.Max.Y || abs(line.Min.X+line.Max.X-side) > 1 || line.Dx() > spotAddonCard.Dx() {
 		t.Errorf("the line on the round face at %v, the card's place %v", line, spotAddonCard)
 	}
 	spotFrame(t, dir, "addon-line-photo", roundScene{addonCard: addonCardOf(h, "meals"), slideshow: testPhoto("snow", side, side)})

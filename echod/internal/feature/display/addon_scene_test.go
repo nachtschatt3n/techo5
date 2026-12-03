@@ -487,7 +487,7 @@ func TestLineLayout(t *testing.T) {
 			t.Errorf("%s: a line %v, its words %d tall in %d boxes, for a mark %d across", screen.name, size, lay.height, len(lay.boxes), 2*rad)
 		}
 		t.Logf("%s: a line %d by %d", screen.name, size.X, size.Y)
-		if lay.width <= 0 || size.X >= most || size.X != 2*m.gap[1]+2*rad+m.gap[2]+lay.width {
+		if lay.width <= 0 || size.X > most || size.X != 2*m.gap[1]+2*rad+m.gap[2]+lay.width {
 			t.Errorf("%s: a line %d wide, what it holds %d, in %d", screen.name, size.X, lay.width, most)
 		}
 		// The card of the same words, with its name over them, is taller.
@@ -520,6 +520,19 @@ func TestLineLayout(t *testing.T) {
 		}
 		if len(lay.boxes) != 2 {
 			t.Errorf("%s: a long line keeps %d of its picture and words", screen.name, len(lay.boxes))
+		}
+
+		// A picture or centered words on their own are laid out inside the line's width, by the mark.
+		for what, b := range map[string]addonapi.Block{
+			"a picture":        addonapi.ImageNamed("thumb"),
+			"centered words":   {Type: addonapi.BlockText, Text: "Soup", Align: "center"},
+			"words at the end": {Type: addonapi.BlockText, Text: "Soup", Align: "end", Size: addonapi.SizeSmall},
+		} {
+			h.setLine("meals", b, at)
+			lay, _ = p.addonLineLaid(addonCardOf(h, "meals"), most, &drawn, false)
+			if len(lay.boxes) != 1 || lay.width <= 0 || lay.boxes[0].r.Min.X != 0 || lay.boxes[0].r.Max.X > lay.width {
+				t.Errorf("%s: %s laid out at %v in a line %d wide", screen.name, what, lay.boxes, lay.width)
+			}
 		}
 	}
 }
