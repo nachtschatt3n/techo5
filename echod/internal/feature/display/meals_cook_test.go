@@ -3,6 +3,7 @@
 package display
 
 import (
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -270,9 +271,12 @@ func TestCookTimerStartsOnce(t *testing.T) {
 		d    time.Duration
 	}
 	var got []started
+	cookTimers(t)
 	was := mealsTimerStart
-	mealsTimerStart = func(name string, d time.Duration) string { got = append(got, started{name, d}); return "t1" }
-	t.Cleanup(func() { mealsTimerStart = was })
+	mealsTimerStart = func(name string, d time.Duration) string {
+		got = append(got, started{name, d})
+		return was(name, d)
+	}
 
 	r := cookRecipe()
 	r.Steps[1].Summary = "Simmer"
@@ -309,6 +313,65 @@ func TestCookTimerStartsOnce(t *testing.T) {
 	c.Go(2)
 	if c.StartPill(0) || !c.Pills()[0].Started.IsZero() {
 		t.Fatal("a refused timer is marked started")
+	}
+}
+
+// cookTimers stands in for the device's timers, on the test's clock: it is when each id runs out, and an
+// id taken out of it is a timer canceled.
+func cookTimers(t *testing.T) map[string]time.Time {
+	t.Helper()
+	held := map[string]time.Time{}
+	n := 0
+	wasStart, wasLeft := mealsTimerStart, mealsTimerLeft
+	mealsTimerStart = func(_ string, d time.Duration) string {
+		n++
+		id := "local:" + strconv.Itoa(n)
+		held[id] = mealsNow().Add(d)
+		return id
+	}
+	mealsTimerLeft = func(id string, now time.Time) (time.Duration, bool) {
+		end, ok := held[id]
+		if !ok {
+			return 0, false
+		}
+		return max(end.Sub(now), 0), true
+	}
+	t.Cleanup(func() { mealsTimerStart, mealsTimerLeft = wasStart, wasLeft })
+	return held
+}
+
+// A pill shows what its timer has left on the device, not a countdown of its own: canceled from Home
+// Assistant, by voice or on the timers' screen, the timer is gone and the pill shows it done, as one that
+// ran out does, and is not started again by a tap.
+func TestCookPillStopsWhenItsTimerIsCanceled(t *testing.T) {
+	d, _ := cookSetUp(t, 960, 480)
+	now := cookClockAt(t)
+	held := cookTimers(t)
+	c := newMealsCook(cookRecipe(), 1)
+	c.Go(1)
+	if !c.StartPill(0) {
+		t.Fatal("the timer was not started")
+	}
+	*now = now.Add(time.Minute)
+	p := c.Pills()[0]
+	if left := p.Left(*now); left != 9*time.Minute {
+		t.Fatalf("left %v, want 9m", left)
+	}
+	if boxes, _ := d.r.cookPillBoxes(c.Pills(), 0, 900, *now); !boxes[0].lit || boxes[0].icon != "timer-outline" {
+		t.Fatalf("a running timer drawn as %+v", boxes[0])
+	}
+
+	delete(held, p.ID) // timer_cancel id=all from Home Assistant
+	*now = now.Add(15 * time.Second)
+	if left := c.Pills()[0].Left(*now); left != 0 {
+		t.Fatalf("a canceled timer still counts: %v left", left)
+	}
+	boxes, _ := d.r.cookPillBoxes(c.Pills(), 0, 900, *now)
+	if boxes[0].lit || boxes[0].icon != "check" || boxes[0].words != c.Pills()[0].Text {
+		t.Fatalf("a canceled timer drawn as %+v, want it done", boxes[0])
+	}
+	if c.StartPill(0) || len(held) != 0 {
+		t.Fatal("a tap on a canceled timer's pill started it again")
 	}
 }
 

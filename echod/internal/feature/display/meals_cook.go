@@ -38,6 +38,18 @@ var mealsNow = time.Now
 // mealsTimerStart sets a timer of the device's own, and returns its id. A test swaps it.
 var mealsTimerStart = func(name string, d time.Duration) string { return timer.Get().Start(name, d) }
 
+// mealsTimerLeft is what the device's timer id has left at now, and false when the device no longer
+// holds it: it rang, or it was canceled from Home Assistant, by voice or on the timers' own screen. A
+// test swaps it.
+var mealsTimerLeft = func(id string, now time.Time) (time.Duration, bool) {
+	for _, c := range timer.Get().List(now) {
+		if c.ID == id {
+			return c.Left, true
+		}
+	}
+	return 0, false
+}
+
 // cookPill is one timer a step offers.
 type cookPill struct {
 	// Text is the time as the step wrote it ("10-15 Min."), or the step's duration as a clock when the
@@ -47,14 +59,26 @@ type cookPill struct {
 	D time.Duration
 	// Started is when it was started here; the zero time while it has not been.
 	Started time.Time
+	// ID is the device's timer it started, "" while it has not been.
+	ID string
 }
 
-// Left is how much of the pill's time is left at now; 0 when it was not started or has run out.
+// Left is how much of the pill's time is left at now; 0 when it was not started or its timer is gone.
+// It is what the device's timer has left, not a countdown of the pill's own: a timer canceled anywhere
+// else, or paused or given more time on the timers' screen, shows as it is, and one that is gone shows
+// as done, as one that ran out does.
 func (p cookPill) Left(now time.Time) time.Duration {
 	if p.Started.IsZero() {
 		return 0
 	}
-	return max(p.D-now.Sub(p.Started), 0)
+	left, _ := mealsTimerLeft(p.ID, now)
+	return left
+}
+
+// cookStarted is a pill's timer: when it was started here, and the device's id for it.
+type cookStarted struct {
+	at time.Time
+	id string
 }
 
 // cookLine is one line of the ingredients.
@@ -79,7 +103,7 @@ type mealsCook struct {
 	step   int     // 0 is the overview, 1 to len(steps) the steps
 	scale  float64 // the multiple of the recipe's own amounts
 	ticked map[int]bool
-	pills  map[[2]int]time.Time // (step, pill) to when its timer was started
+	pills  map[[2]int]cookStarted // (step, pill) to its timer
 	// starting are the pills whose timer is being set as the device's own: the write to flash and the
 	// publish to Home Assistant are done with no lock held, and a second tap meanwhile finds it taken.
 	starting map[[2]int]bool
@@ -89,7 +113,7 @@ type mealsCook struct {
 // newMealsCook starts on the overview at scale times the recipe's amounts. A scale of 0 or less is 1,
 // and one past what the screen allows is cut to it.
 func newMealsCook(r mealie.Recipe, scale float64) *mealsCook {
-	c := &mealsCook{recipe: r, ticked: map[int]bool{}, pills: map[[2]int]time.Time{}, touched: mealsNow()}
+	c := &mealsCook{recipe: r, ticked: map[int]bool{}, pills: map[[2]int]cookStarted{}, touched: mealsNow()}
 	c.scale = c.clamp(scale)
 	return c
 }
@@ -319,14 +343,16 @@ func (c *mealsCook) pillsLocked() []cookPill {
 		out = out[:cookPills]
 	}
 	for i := range out {
-		out[i].Started = c.pills[[2]int{c.step, i}]
+		p := c.pills[[2]int{c.step, i}]
+		out[i].Started, out[i].ID = p.at, p.id
 	}
 	return out
 }
 
 // StartPill starts the i'th timer of the step on the screen as a timer of the device, and reports
 // whether it did. A pill that has been started once stays started for the recipe: a second tap does
-// nothing, since cancelling is on the timers' own screen.
+// nothing, since cancelling is on the timers' own screen, and a pill whose timer was canceled shows as
+// done, as the add-on's does, rather than offering to start again what somebody just stopped.
 func (c *mealsCook) StartPill(i int) bool {
 	c.mu.Lock()
 	c.touched = mealsNow()
@@ -355,7 +381,7 @@ func (c *mealsCook) StartPill(i int) bool {
 	if id == "" {
 		return false
 	}
-	c.pills[key] = mealsNow()
+	c.pills[key] = cookStarted{at: mealsNow(), id: id}
 	return true
 }
 
