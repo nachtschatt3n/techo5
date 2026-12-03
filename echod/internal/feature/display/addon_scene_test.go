@@ -497,6 +497,10 @@ func TestDotsLayout(t *testing.T) {
 		if to-from != len(long)-1 || from > 37 || to < 37 || to > 39 {
 			t.Errorf("%dx%d: dots %d to %d of 40 shown around 37", p.w, p.h, from, to)
 		}
+		// As tall as the chips beside them, so the foot is no taller for them.
+		if h := lay.boxes[foot[0]].r.Dy(); h != back.Dy() && h != minTap {
+			t.Errorf("%dx%d: dots %d tall beside Back %d", p.w, p.h, h, back.Dy())
+		}
 		// A tap on the middle of a dot is that dot.
 		at := lay.boxes[foot[1]]
 		id, n, b := lay.tapStepAt(at.r.Min.Add(at.r.Size().Div(2)), 0, nil, image.Point{})
