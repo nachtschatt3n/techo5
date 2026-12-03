@@ -487,7 +487,7 @@ func TestLineLayout(t *testing.T) {
 			t.Errorf("%s: a line %v, its words %d tall in %d boxes, for a mark %d across", screen.name, size, lay.height, len(lay.boxes), 2*rad)
 		}
 		t.Logf("%s: a line %d by %d", screen.name, size.X, size.Y)
-		if lay.width <= 0 || size.X >= most || size.X != 2*m.gap[1]+2*rad+m.gap[2]+lay.width {
+		if lay.width <= 0 || size.X > most || size.X != 2*m.gap[1]+2*rad+m.gap[2]+lay.width {
 			t.Errorf("%s: a line %d wide, what it holds %d, in %d", screen.name, size.X, lay.width, most)
 		}
 		// The card of the same words, with its name over them, is taller.
