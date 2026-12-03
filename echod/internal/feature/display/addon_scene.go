@@ -720,12 +720,13 @@ func (l *sceneLayouter) dotsH() int { return max(l.m.chip, minTap) }
 
 // placeDots lays page dots out in the middle of r, each in a place a finger finds (sceneMetrics.dot wide,
 // dotsH tall): a tap on one lights it. With more dots than r has room for, it
-// shows as many as fit, around the one lit, as the device's own page dots do; with room for fewer than
-// two, none, as one dot says nothing.
+// shows as many as fit, around the one lit, as the device's own page dots do, but never fewer than three
+// then, so the lit dot always has a neighbor to tap on either side short of the ends; with room for fewer
+// (or fewer than two when all fit), none, as one dot says nothing.
 func (l *sceneLayouter) placeDots(b *addonapi.Block, r image.Rectangle) {
 	each := l.m.dot
 	n := min(b.Count, r.Dx()/each)
-	if n < addonapi.MinDots || b.Value == nil {
+	if n < addonapi.MinDots || (n < b.Count && n < 3) || b.Value == nil {
 		return
 	}
 	lit, _ := b.Dot(*b.Value)
@@ -1010,6 +1011,11 @@ func (s *sceneLayout) tapAt(pt image.Point, slop int, scrolls []int, off image.P
 func (s *sceneLayout) tapStepAt(pt image.Point, slop int, scrolls []int, off image.Point) (string, int, *addonapi.Block) {
 	for i := len(s.boxes) - 1; i >= 0; i-- {
 		if s.boxes[i].tap == "" {
+			continue
+		}
+		if s.boxes[i].item && s.boxes[i].b != nil && s.boxes[i].b.Type == addonapi.BlockDots {
+			// Page dots that are a list's item are tapped on their dots only: the rest of the row is no
+			// dot, and would be taken for the first.
 			continue
 		}
 		_, seen := s.shown(i, scrolls, off)

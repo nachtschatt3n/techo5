@@ -511,8 +511,8 @@ dot lit, a whole number from 0 to `count` − 1; both are required. Each dot is 
 the theme's colors, the lit one larger in its accent, so which is lit reads by its size as well as its color,
 and each has a place to tap at least 48 pixels wide and tall around it, however small the dot. The dots
 sit in the middle of the room the block has (give it a `weight` in a row to center them between two
-buttons); with more dots than that room holds, it shows as many as fit, around the lit one, and with
-room for fewer than two, none. A tap on another dot lights it at once on the screen and sends `change`
+buttons); with more dots than that room holds, it shows as many as fit around the lit one, at least
+three, so the lit dot has a neighbor either side to go on to; with less room than that, none. A tap on another dot lights it at once on the screen and sends `change`
 with its number, as a stepper's − and + do; a tap on the dot lit already sends nothing. The add-on may
 patch the block to light another, and what it patches is what shows. Page dots
 are pressable, so they need an `id`; they turn a page, so a card, which has none, cannot hold them. A

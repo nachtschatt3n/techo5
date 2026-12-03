@@ -508,6 +508,22 @@ func TestDotsLayout(t *testing.T) {
 			t.Errorf("%dx%d: a tap on dot %d is %q %d", p.w, p.h, at.step, id, n)
 		}
 	}
+	// Room for two of five: none, as the lit one would have no neighbor on one side to go on to.
+	p2 := &paint{dst: image.NewRGBA(image.Rect(0, 0, 960, 480)), w: 960, h: 480}
+	five := addonapi.Dots("d", 5, 2)
+	if lay := p2.layoutScene(&five, image.Rect(0, 0, p2.sceneMetrics().dot*5/2, 200), false, nil); len(lay.boxes) != 0 {
+		t.Errorf("%d dots in room for two of five", len(lay.boxes))
+	}
+	// Room for three of five: the lit one between its neighbors.
+	if lay := p2.layoutScene(&five, image.Rect(0, 0, p2.sceneMetrics().dot*3, 200), false, nil); len(lay.boxes) != 3 || lay.boxes[1].step != 2 {
+		t.Errorf("three of five around dot 2: %+v", lay.boxes)
+	}
+	// Page dots that are a list's item: a tap beside them is no dot.
+	inList := addonapi.List(addonapi.Section{Items: []addonapi.Block{addonapi.Dots("pages", 3, 1)}})
+	lay2 := p2.layoutScene(&inList, image.Rect(0, 0, 900, 300), false, nil)
+	if id, _, _ := lay2.tapStepAt(image.Pt(5, lay2.boxes[0].r.Min.Y+lay2.boxes[0].r.Dy()/2), 0, nil, image.Point{}); id != "" {
+		t.Errorf("a tap beside page dots in a list is %q", id)
+	}
 	// Room for one dot: none, as one says nothing.
 	p := &paint{dst: image.NewRGBA(image.Rect(0, 0, 960, 480)), w: 960, h: 480}
 	one := addonapi.Dots("d", 5, 0)
