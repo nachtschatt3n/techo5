@@ -180,6 +180,9 @@ func touchedBy(root *addonapi.Block, id string) []string {
 		if b.ID != "" {
 			out = append(out, b.ID)
 		}
+		for i := range b.Bar {
+			all(&b.Bar[i])
+		}
 		for i := range b.Children {
 			all(&b.Children[i])
 		}
@@ -198,6 +201,11 @@ func touchedBy(root *addonapi.Block, id string) []string {
 		}
 		if b.ID != "" {
 			path = append(path, b.ID)
+		}
+		for i := range b.Bar {
+			if find(&b.Bar[i]) {
+				return true
+			}
 		}
 		for i := range b.Children {
 			if find(&b.Children[i]) {
