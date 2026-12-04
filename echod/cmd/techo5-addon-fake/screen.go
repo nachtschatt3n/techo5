@@ -95,7 +95,7 @@ func (d *fake) drawScene(on string, sc serve.Scene) {
 	d.drawMu.Lock()
 	defer d.drawMu.Unlock()
 	held := on == addonapi.OnPage && d.srv.Holding() == d.id
-	img, err := display.RenderAddonSceneHeld(d.draw.size, d.name, on, held, sc.Root,
+	img, err := display.RenderAddonSceneAs(d.draw.size, d.name, on, sc.Form, held, sc.Root,
 		func(b *addonapi.Block) ([]byte, string, bool) { return d.srv.Image(d.id, b) }, d.timerLeft)
 	if err != nil {
 		d.say("the %s could not be drawn: %v", on, err)
