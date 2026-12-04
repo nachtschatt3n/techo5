@@ -1621,6 +1621,16 @@ are cut, raise **End of speech pause**, or turn **End of speech on the device** 
 alone decides, and set Home Assistant's **Finished speaking detection** as it suits you. If they lose
 their first syllable, see **Microphone pre-roll with wake sound** above.
 
+### Echo canceller recovery
+
+If the **WebRTC** echo canceller's helper stops answering or exits, the device goes on with the
+built-in filter at once and starts the helper again in the background: after 10 seconds, then after
+twice as long each time, up to 10 minutes. A helper that started is tried on a block of silence first,
+and taken back only once nothing plays and the echo of what played has died away, so a reply or a song
+never changes canceller midway. After five failures within an hour it stops trying and says so in the
+device's log (`echo cancellation helper recovery stopped`). Choosing **WebRTC** again, or restarting
+the daemon, tries again.
+
 ### External microphone processing
 
 Home Assistant has two entities under the device's microphone settings:
