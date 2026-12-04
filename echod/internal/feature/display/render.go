@@ -419,6 +419,9 @@ type renderer struct {
 	// cornered is whether the day style in hand is drawn small in a corner at the foot (Clock
 	// position), for the frame in hand.
 	cornered bool
+	// footTop is the top of the clock drawn at the foot in the frame in hand that keeps its place there
+	// (the compact clock, a style's small version), for a line card to sit just above it; 0 for none.
+	footTop int
 	// lcarsDrawn is whether LCARS's frame, its top bar included, was drawn in the frame in hand: only
 	// around the home clock (lcarsFrame).
 	lcarsDrawn bool
@@ -1192,6 +1195,7 @@ func (r *renderer) clockLeft(hw, gap, aw int) int {
 // timers. With timers the clock moves up to make room. The next alarm, when it is within a day, follows
 // the date.
 func (r *renderer) bigClock(s scene) {
+	r.footTop = 0
 	defer r.styleNameTag(s)
 	defer r.lcarsFrame()
 	bigTimer := timerStyle() == timerBig && len(runningTimers(s)) > 0
@@ -1281,6 +1285,9 @@ func (r *renderer) bigClock(s scene) {
 	left := r.margin
 	if s.callButton && foot && align < 0 {
 		left = r.callButtonRect().Max.X + r.s(24)
+	}
+	if foot {
+		r.footTop = base - capHeight(r.big) // the compact clock's top, for a line card above it
 	}
 	r.setDateAt(r.timeAndDateAt(s.now, base, suffix, align, left, foot, r.clockRoof(s)).Inset(-r.s(16)))
 	if timers {
