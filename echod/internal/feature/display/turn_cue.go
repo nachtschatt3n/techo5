@@ -85,10 +85,22 @@ func (r *paint) footControls(y int) {
 	}
 }
 
-// setCaptionsAt keeps where the captions were drawn, for a tap: empty for a frame with none.
-func (r *paint) setCaptionsAt(b image.Rectangle) {
+// setCaptionsAt keeps where the frame being drawn put the captions, for a tap once it is done
+// (publishCaptions).
+func (r *paint) setCaptionsAt(b image.Rectangle) { r.captionsNext = b }
+
+// beginCaptions starts a frame with no captions in it, and publishCaptions hands the taps what the
+// frame drew once it is done. Cleared for the taps at the start of a frame, the captions had no
+// fingers for as long as the frame took to draw: a finger coming down asks for a frame (press.go), and
+// Rainbow draws one after another for as long as the turn is up, so a tap on the reply's card nearly
+// always lifted while one was being drawn, missed it, and went to the clock under it (Tap on the clock
+// set to Deck put the deck up instead of putting the captions away). The apps list, the call bar and the bar to
+// seek on are published the same way.
+func (r *paint) beginCaptions() { r.captionsNext = image.Rectangle{} }
+
+func (r *paint) publishCaptions() {
 	r.zmu.Lock()
-	r.captionsAt = b
+	r.captionsAt = r.captionsNext
 	r.zmu.Unlock()
 }
 

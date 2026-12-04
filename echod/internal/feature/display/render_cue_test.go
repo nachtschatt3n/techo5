@@ -326,3 +326,61 @@ func TestCaptionsTap(t *testing.T) {
 		t.Error("a tap on the captions did not put them away")
 	}
 }
+
+// The captions keep their fingers while the next frame is drawn: a finger coming down asks for a frame,
+// and Rainbow draws one after another for as long as a turn is up, so a tap lifts while one is being
+// drawn. Each frame used to begin by taking the captions away from the taps, so a tap on Rainbow's card
+// over a long reply missed it and went to the clock under it, which put the deck up over the reply (a
+// Show 5, its tap on the middle of the card).
+func TestTheCaptionsKeepTheirFingersWhileAFrameIsDrawn(t *testing.T) {
+	config.Use(filepath.Join(t.TempDir(), "state.json"))
+	t.Cleanup(func() { _ = config.Set().Screen().TurnStyle("") })
+	styles := []string{"captions"}
+	if hasRainbow {
+		styles = append(styles, "rainbow")
+	}
+	reply := "The Royal Road ran about 2,700 kilometres from Susa to Sardis, and royal couriers changed " +
+		"horses at relay stations along it, kept from delays by snow, rain, heat or darkness."
+	for _, style := range styles {
+		if err := config.Set().Screen().TurnStyle(style); err != nil {
+			t.Fatal(err)
+		}
+		r := newRenderer(image.NewRGBA(image.Rect(0, 0, showWide, showHigh)))
+		start := time.Now()
+		at := start
+		s := scene{now: at, since: start, phase: "idle", cue: "replying", heard: "Tell me about the road.", reply: reply, said: 0.3}
+		// Rainbow's card comes a second into the turn, once its entry is done.
+		for ; at.Sub(start) < 2*time.Second; at = at.Add(50 * time.Millisecond) {
+			s.now = at
+			r.draw(s)
+		}
+		if r.captionsAt.Empty() {
+			t.Fatalf("%s: no captions were drawn over the reply", style)
+		}
+		p := image.Pt((r.captionsAt.Min.X+r.captionsAt.Max.X)/2, (r.captionsAt.Min.Y+r.captionsAt.Max.Y)/2)
+		done := make(chan struct{})
+		go func(at time.Time) {
+			defer close(done)
+			for range 40 {
+				at = at.Add(50 * time.Millisecond)
+				f := s
+				f.now = at
+				r.draw(f)
+			}
+		}(at)
+		missed := 0
+		for running := true; running; {
+			select {
+			case <-done:
+				running = false
+			default:
+			}
+			if !r.captionsTapped(p) {
+				missed++
+			}
+		}
+		if missed > 0 {
+			t.Errorf("%s: while frames with the captions were drawn, a tap on them missed them %d times", style, missed)
+		}
+	}
+}
