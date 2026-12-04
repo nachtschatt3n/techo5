@@ -28,7 +28,7 @@ const helperStall = time.Second
 // go in; one block comes out, in order, so Process blocks for as long as the helper takes.
 //
 // A helper that dies or misbehaves marks itself broken and the canceller falls back to the
-// built-in filter; the next SetEngine starts it again.
+// built-in filter, and recovery starts another (webrtc_retry.go).
 type external struct {
 	mu     sync.Mutex
 	cmd    *exec.Cmd
@@ -171,8 +171,9 @@ func (e *external) ERLE() float64 { return float64(e.erle.Load()) / 1000 }
 // Healthy reports whether the helper is still there.
 func (e *external) Healthy() bool { return !e.broken.Load() }
 
-// Close ends the helper.
+// Close ends the helper. It is marked broken first, so a Process that comes after finds it gone.
 func (e *external) Close() {
+	e.broken.Store(true)
 	// Kill first: a Process stuck on the helper holds the lock, and this is what lets it go.
 	if e.cmd.Process != nil {
 		_ = e.cmd.Process.Kill()
