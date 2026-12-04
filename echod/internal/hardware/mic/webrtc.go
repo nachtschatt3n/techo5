@@ -36,6 +36,7 @@ type external struct {
 	out    *bufio.Reader
 	buf    []byte
 	broken atomic.Bool
+	blocks uint64 // blocks answered so far, under mu; the stall line says how far it got
 
 	// erle is estimated here from what went in and what came out, averaged over about half a second.
 	erle atomic.Int64 // thousandths of a dB
@@ -89,13 +90,16 @@ func startExternal(args ...string) (*external, error) {
 	return e, nil
 }
 
-// Process runs one block through the helper. len(mic) must equal len(ref).
+// Process runs one block through the helper. The helper reads exactly FrameSamples of microphone and
+// then of loopback before it answers (tools/aec/techo5-aec.cpp), so a block of any other length is
+// refused here, before anything is written: sent, it would leave the helper waiting for the rest while
+// Process waits for its answer, until the stall timer killed it.
 func (e *external) Process(mic, ref []int16) ([]int16, error) {
 	if e.broken.Load() {
 		return nil, errors.New("helper is gone")
 	}
-	if len(mic) != len(ref) {
-		return nil, fmt.Errorf("mic %d and reference %d differ", len(mic), len(ref))
+	if len(mic) != FrameSamples || len(ref) != FrameSamples {
+		return nil, fmt.Errorf("the helper takes blocks of %d samples: mic %d, reference %d", FrameSamples, len(mic), len(ref))
 	}
 	e.mu.Lock()
 	defer e.mu.Unlock()
@@ -105,13 +109,29 @@ func (e *external) Process(mic, ref []int16) ([]int16, error) {
 	}
 	b := e.buf[:4*n]
 	// A helper that is alive but no longer answering would hold this goroutine, and capture with it,
-	// in the Write or the Read below for good. Killing it closes its pipes, which ends either one.
+	// in the Write or the Read below for good. Killing it closes its pipes, which ends either one. The
+	// line says which of the two it was stuck in and how many blocks it had answered before.
+	var reading atomic.Bool
+	completed := e.blocks
+	stalled := make(chan struct{})
 	stall := time.AfterFunc(helperStall, func() {
+		defer close(stalled)
 		e.broken.Store(true)
-		slog.Warn("echo cancellation helper stopped answering; killing it", "after", helperStall)
+		phase := "write"
+		if reading.Load() {
+			phase = "read"
+		}
+		slog.Warn("echo cancellation helper stopped answering; killing it", "after", helperStall,
+			"phase", phase, "samples", n, "completed_blocks", completed)
 		_ = e.cmd.Process.Kill()
 	})
-	defer stall.Stop()
+	defer func() {
+		// Stop does not wait for a callback that has already started, and one let run on could kill
+		// the helper in the middle of the next block. Wait for it instead.
+		if !stall.Stop() {
+			<-stalled
+		}
+	}()
 	for i, v := range mic {
 		binary.LittleEndian.PutUint16(b[2*i:], uint16(v))
 	}
@@ -122,10 +142,12 @@ func (e *external) Process(mic, ref []int16) ([]int16, error) {
 		e.broken.Store(true)
 		return nil, err
 	}
+	reading.Store(true)
 	if _, err := io.ReadFull(e.out, b[:2*n]); err != nil {
 		e.broken.Store(true)
 		return nil, err
 	}
+	e.blocks++
 	out := make([]int16, n)
 	var inE, outE float64
 	for i := range out {
