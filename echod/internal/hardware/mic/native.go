@@ -123,8 +123,9 @@ func plainNative(pcm []byte, cfg alsa.Config) (NativeBlock, error) {
 
 // readCaptured samples the SoftwareCut policy exactly once after capture. Plain
 // ALSA returns the original interleaved bytes directly, with no input copies.
-// Without a native callback, stock and Panel keep their original Read contract;
-// on mute all returned stock bytes are cleared without inventing any geometry.
+// ALSA short reads are assembled for both stock DSP and External ASP: the WebRTC
+// echo helper consumes fixed 20 ms blocks too. Other backends keep their Read
+// contract. On mute, all returned stock bytes are cleared.
 func readCaptured(pcm capture, raw []byte, policy func() bool, visit func(NativeBlock)) (int, bool, error) {
 	if paired, ok := pcm.(captureReadWithNative); ok {
 		return paired.ReadWithNative(raw, policy, visit)
@@ -133,27 +134,26 @@ func readCaptured(pcm capture, raw []byte, policy func() bool, visit func(Native
 	if err != nil {
 		return n, false, err
 	}
-	// Only ordinary ALSA native capture requires a full block. Stock and
-	// non-ALSA backends retain their single-Read contract; paired capture
-	// already assembles its own native buffers above.
-	if visit != nil {
-		if _, ok := pcm.(interface{ Config() alsa.Config }); ok {
-			if n < 0 || n > len(raw) {
-				return n, false, fmt.Errorf("mic: invalid native capture read length %d", n)
+	// A successful ALSA read can be short (for example, a signal after some
+	// frames were copied). Passed on, the block would reach the echo
+	// canceller short, and WebRTC's helper takes whole 20 ms blocks only
+	// (external.Process).
+	if _, ok := pcm.(interface{ Config() alsa.Config }); ok {
+		if n < 0 || n > len(raw) {
+			return n, false, fmt.Errorf("mic: invalid capture read length %d", n)
+		}
+		for n < len(raw) {
+			if n <= 0 {
+				return n, false, errors.New("mic: capture returned no frames")
 			}
-			for n < len(raw) {
-				if n <= 0 {
-					return n, false, errors.New("mic: native capture returned no frames")
-				}
-				more, readErr := pcm.Read(raw[n:])
-				if readErr != nil {
-					return n, false, readErr
-				}
-				if more <= 0 || more > len(raw)-n {
-					return n, false, fmt.Errorf("mic: invalid native capture read length %d", more)
-				}
-				n += more
+			more, readErr := pcm.Read(raw[n:])
+			if readErr != nil {
+				return n, false, readErr
 			}
+			if more <= 0 || more > len(raw)-n {
+				return n, false, fmt.Errorf("mic: invalid capture read length %d", more)
+			}
+			n += more
 		}
 	}
 	cut := policy()
